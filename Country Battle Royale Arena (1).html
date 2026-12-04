@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Country Battle Royale Arena</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #04060b;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #ffffff;
+    }
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+    }
+    #app-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      background-color: #04060b;
+      transition: background 0.35s ease;
+    }
+
+    /* Arena Background Themes */
+    .theme-pitch-black {
+      background: #000000 !important;
+    }
+    .theme-midnight-cosmos {
+      background: radial-gradient(circle at 50% 46%, #1d1552 0%, #09061a 65%, #020206 100%) !important;
+    }
+    .theme-neon-grid {
+      background-color: #030712 !important;
+      background-image:
+        radial-gradient(circle at 50% 48%, rgba(14, 165, 233, 0.16) 0%, transparent 65%),
+        linear-gradient(to right, rgba(56, 189, 248, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.09) 1px, transparent 1px) !important;
+      background-size: 100% 100%, 34px 34px, 34px 34px !important;
+    }
+    .theme-royal-velvet {
+      background: radial-gradient(circle at 50% 46%, #361247 0%, #11061c 68%, #040108 100%) !important;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-hud {
+      background: rgba(12, 16, 28, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    @keyframes pulseAudio {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
+      50% { box-shadow: 0 0 18px 6px rgba(16, 185, 129, 0.35); }
+    }
+    .audio-pulse {
+      animation: pulseAudio 1.6s infinite;
+    }
+
+    @keyframes popSlideUp {
+      0% { opacity: 0; transform: translateY(10px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .elim-animate {
+      animation: popSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes chatFadeIn {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .chat-item {
+      animation: chatFadeIn 0.25s ease-out forwards;
+    }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="theme-midnight-cosmos">
+  <div id="app-container" class="theme-midnight-cosmos">
+    <!-- Custom Uploaded Background Image Layer -->
+    <div id="customBgLayer" class="absolute inset-0 bg-cover bg-center pointer-events-none opacity-0 transition-opacity duration-500"></div>
+
+    <!-- Fullscreen Retina Physics Canvas -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- 1. FLOATING TOP BAR (Left: Round, Center: Hideable Voice Pill, Right: Studio Settings) -->
+    <div class="absolute top-3 left-3 right-3 z-30 grid grid-cols-3 items-center gap-2 pointer-events-none">
+      <!-- Left: Round Counter Pill -->
+      <div class="justify-self-start pointer-events-auto">
+        <div class="glass-hud px-3 py-1.5 rounded-full flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+          <span class="text-[11px] sm:text-xs font-extrabold tracking-wider uppercase text-white whitespace-nowrap">
+            ROUND <span id="hudRoundNum" class="text-amber-400">1</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Center: Voice & SFX Unlock Pill (Hideable via Battle Studio toggle) -->
+      <div id="topVoicePillWrapper" class="justify-self-center pointer-events-auto">
+        <button id="btnAudioUnlock" onclick="handleAudioButtonClick()" class="audio-pulse bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] sm:text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-xl cursor-pointer transition whitespace-nowrap">
+          <span id="audioBtnIcon">🔊</span>
+          <span id="audioBtnText">Voice & SFX</span>
+        </button>
+      </div>
+
+      <!-- Right: Studio Settings Button -->
+      <div class="justify-self-end pointer-events-auto">
+        <button onclick="toggleStudio(true)" class="glass-hud hover:bg-white/15 text-white font-bold text-[11px] sm:text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+          <span>⚙️</span>
+          <span>Studio</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. CLASSIC TRANSLUCENT GLASS HUD DIRECTLY ABOVE THE CIRCLE -->
+    <div id="topArenaHud" class="absolute left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-[440px] flex flex-col items-center pointer-events-none transition-all duration-150">
+      <div class="text-[11px] sm:text-xs font-black tracking-[0.16em] uppercase text-amber-300 drop-shadow-[0_2px_8px_rgba(251,191,36,0.55)] mb-1.5 text-center">
+        COMMENT YOUR COUNTRY 🌍
+      </div>
+
+      <div class="w-full glass-hud rounded-2xl px-3.5 py-2 grid grid-cols-2 gap-2 items-center">
+        <!-- LEFT: Battle Time & 15:00 Tournament Timer -->
+        <div class="flex flex-col border-r border-white/15 pr-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[9px] font-bold tracking-wider uppercase text-slate-400">BATTLE TIME</span>
+            <span id="hudBattleTime" class="font-display text-xs sm:text-sm font-black text-cyan-300">00:00</span>
+          </div>
+          <div class="flex items-center justify-between mt-1">
+            <span class="text-[9px] font-bold tracking-wider uppercase text-slate-400">TOURNAMENT</span>
+            <span id="hudTournamentTime" class="font-display text-[11px] sm:text-xs font-bold text-amber-300">15:00</span>
+          </div>
+        </div>
+
+        <!-- RIGHT: Latest Winner & Win Rank / Streak -->
+        <div class="flex flex-col pl-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[9px] font-bold tracking-wider uppercase text-slate-400 shrink-0">LATEST WINNER</span>
+            <span class="text-[10px] font-extrabold text-amber-400">👑</span>
+          </div>
+          <div class="flex items-center justify-between gap-1 mt-0.5">
+            <span id="hudLatestWinner" class="text-xs sm:text-sm font-black text-white truncate">Waiting...</span>
+            <span id="hudWinnerRank" class="text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30 px-1.5 py-0.5 rounded-md shrink-0">
+              #1 • 0 WINS
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. BELOW CIRCLE — STYLISH ELIMINATED COUNTRY BANNER & FLAG PILL STRIP -->
+    <div id="bottomArenaHud" class="absolute left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-[440px] flex flex-col items-center pointer-events-none transition-all duration-150">
+      <div id="latestElimBanner" class="min-h-[30px] flex items-center justify-center">
+        <div class="px-3.5 py-1 rounded-full bg-rose-950/75 border border-rose-500/40 backdrop-blur-md shadow-[0_0_20px_rgba(244,63,94,0.3)] flex items-center gap-2">
+          <span class="text-[10px] font-black tracking-widest uppercase text-rose-400">ARENA LIVE</span>
+          <span class="text-xs font-extrabold text-white/90">LAST COUNTRY STANDING WINS</span>
+        </div>
+      </div>
+
+      <div id="elimHistoryRow" class="mt-1.5 flex items-center justify-center gap-1.5 flex-wrap max-w-full"></div>
+    </div>
+
+    <!-- 4. BOTTOM AUTO-SCROLLING LIVE VIEWER CHAT + HIDEABLE MANUAL VOTE BAR -->
+    <div class="absolute bottom-2.5 left-3 right-3 z-20 flex flex-col items-center pointer-events-none">
+      <div class="w-full max-w-[440px] flex flex-col gap-1.5">
+        <div id="autoCommentBox" class="w-full max-h-[84px] overflow-hidden flex flex-col justify-end gap-1"></div>
+
+        <div id="manualVoteContainer" class="hidden pointer-events-auto glass-hud p-1 rounded-full flex items-center gap-1.5 shadow-xl">
+          <input id="manualVoteInput" type="text" placeholder="Type country to vote (e.g. India, Brazil, America)..." class="bg-transparent text-xs text-white placeholder-slate-400 px-3 py-1.5 flex-1 focus:outline-none" onkeydown="if(event.key==='Enter') handleManualVote()" />
+          <button onclick="handleManualVote()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3.5 py-1.5 rounded-full cursor-pointer transition">
+            Vote
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. FULL BATTLE STUDIO DRAWER -->
+  <div id="studioDrawer" class="fixed inset-0 z-50 hidden">
+    <div onclick="toggleStudio(false)" class="absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-[#090d16] border-l border-white/15 flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🎛️</span>
+          <h2 class="font-display font-black text-sm tracking-wider uppercase text-white">Battle Studio</h2>
+        </div>
+        <button onclick="toggleStudio(false)" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold cursor-pointer transition">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <!-- Voice Announcer Controls -->
+        <div class="bg-white/[0.04] p-3.5 rounded-2xl border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-white uppercase tracking-wider text-[11px]">🗣️ Voice Announcer</span>
+            <button id="btnMasterMute" onclick="toggleMasterMute()" class="bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-full text-[10px] cursor-pointer">
+              SOUND: ON
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setVoiceGender('female')" id="btnVoiceFemale" class="bg-amber-400 text-slate-950 font-black py-2 rounded-xl cursor-pointer transition">
+              👩 Female (Joanna)
+            </button>
+            <button onclick="setVoiceGender('male')" id="btnVoiceMale" class="bg-white/10 text-white font-bold py-2 rounded-xl cursor-pointer transition">
+              👨 Male (Matthew)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="testPartyWinnerVoice()" class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-extrabold py-2 px-2 rounded-xl cursor-pointer transition">
+              🎉 Test Winner Voice
+            </button>
+            <button onclick="testCommentPromptVoice()" class="bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-extrabold py-2 px-2 rounded-xl cursor-pointer transition">
+              💬 Test Chat Prompt
+            </button>
+          </div>
+        </div>
+
+        <!-- Arena Ring & Physics Sliders -->
+        <div class="bg-white/[0.04] p-3.5 rounded-2xl border border-white/10 space-y-3">
+          <div class="font-extrabold text-white uppercase tracking-wider text-[11px]">⚡ Circle & Physics Controls</div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">⭕ Circle Size (Small ↔ Big)</span>
+              <span id="valCircleSize" class="font-bold text-emerald-400">170px</span>
+            </div>
+            <input type="range" id="rngCircleSize" min="110" max="240" step="5" value="170" oninput="updateStudioSliders()" class="w-full accent-emerald-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">🔘 Circle Ring Thickness (Thin ↔ Thick)</span>
+              <span id="valRingThickness" class="font-bold text-cyan-400">6px</span>
+            </div>
+            <input type="range" id="rngRingThickness" min="1" max="16" step="1" value="6" oninput="updateStudioSliders()" class="w-full accent-cyan-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">🌐 Country Ball Count</span>
+              <span id="valBallCount" class="font-bold text-amber-400">10</span>
+            </div>
+            <input type="range" id="rngBallCount" min="4" max="18" step="1" value="10" oninput="updateStudioSliders()" onchange="startNewRound()" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">🚀 Ball Speed</span>
+              <span id="valBallSpeed" class="font-bold text-amber-400">1.0x</span>
+            </div>
+            <input type="range" id="rngBallSpeed" min="0.5" max="2.2" step="0.1" value="1.0" oninput="updateStudioSliders()" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">🔄 Ring Spin Speed</span>
+              <span id="valRingSpeed" class="font-bold text-amber-400">0.7x</span>
+            </div>
+            <input type="range" id="rngRingSpeed" min="0.0" max="2.0" step="0.1" value="0.7" oninput="updateStudioSliders()" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">⬇️ Gravity</span>
+              <span id="valGravity" class="font-bold text-amber-400">1.0x</span>
+            </div>
+            <input type="range" id="rngGravity" min="0.2" max="2.2" step="0.1" value="1.0" oninput="updateStudioSliders()" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300">🚪 Exit Gap Size</span>
+              <span id="valGapSize" class="font-bold text-amber-400">33°</span>
+            </div>
+            <input type="range" id="rngGapSize" min="22" max="58" step="1" value="33" oninput="updateStudioSliders()" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Overlay & Button Visibility Toggles -->
+        <div class="bg-white/[0.04] p-3.5 rounded-2xl border border-white/10 space-y-2.5">
+          <div class="font-extrabold text-white uppercase tracking-wider text-[11px]">👁️ Screen & Overlay Visibility</div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-slate-300 font-semibold">Show Top Voice Button</span>
+            <button id="btnToggleTopVoicePill" onclick="toggleTopVoicePill()" class="bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-full text-[11px] cursor-pointer">
+              ON
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1.5 border-t border-white/10">
+            <span class="text-slate-300 font-semibold">Show Vote Bar</span>
+            <button id="btnToggleManualVote" onclick="toggleManualVote()" class="bg-white/15 text-white font-bold px-3 py-1 rounded-full text-[11px] cursor-pointer">
+              OFF
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1.5 border-t border-white/10">
+            <span class="text-slate-300 font-semibold">Show Auto Comments</span>
+            <button id="btnToggleAutoComments" onclick="toggleAutoComments()" class="bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-full text-[11px] cursor-pointer">
+              ON
+            </button>
+          </div>
+        </div>
+
+        <!-- Background & Music Studio -->
+        <div class="bg-white/[0.04] p-3.5 rounded-2xl border border-white/10 space-y-2.5">
+          <div class="font-extrabold text-white uppercase tracking-wider text-[11px]">🎨 Background & Music Studio</div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setArenaTheme('pitch-black')" class="bg-black border border-white/25 py-2 rounded-xl font-bold text-white cursor-pointer">Pitch Black</button>
+            <button onclick="setArenaTheme('midnight-cosmos')" class="bg-indigo-950 border border-indigo-400/40 py-2 rounded-xl font-bold text-indigo-200 cursor-pointer">Midnight Cosmos</button>
+            <button onclick="setArenaTheme('neon-grid')" class="bg-slate-900 border border-cyan-500/40 py-2 rounded-xl font-bold text-cyan-300 cursor-pointer">Neon Cyber Grid</button>
+            <button onclick="setArenaTheme('royal-velvet')" class="bg-purple-950 border border-purple-400/40 py-2 rounded-xl font-bold text-purple-200 cursor-pointer">Royal Velvet</button>
+          </div>
+
+          <!-- Custom Background Color Picker -->
+          <div class="flex items-center justify-between bg-white/[0.05] px-3 py-2 rounded-xl border border-white/10">
+            <span class="text-slate-300 font-semibold">🎨 Custom Background Color</span>
+            <input type="color" id="bgColorPicker" value="#09061a" oninput="setCustomBgColor(this.value)" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0" />
+          </div>
+
+          <!-- Custom Wallpaper Upload -->
+          <div class="flex items-center gap-2 pt-0.5">
+            <label class="flex-1 bg-white/10 hover:bg-white/20 text-white font-bold py-2 px-3 rounded-xl text-center cursor-pointer transition">
+              🖼️ Upload Wallpaper
+              <input type="file" accept="image/*" onchange="handleBgImageUpload(event)" class="hidden" />
+            </label>
+            <button onclick="clearBgImage()" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold py-2 px-3 rounded-xl cursor-pointer transition">Reset</button>
+          </div>
+
+          <!-- Built-in Ambient Music & Custom MP3 Upload -->
+          <div class="pt-2 border-t border-white/10 space-y-2">
+            <div class="text-slate-300 font-semibold">🎵 Background Music</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setMusicMode('off')" id="mus-off" class="bg-amber-400 text-slate-950 font-black py-1.5 rounded-xl cursor-pointer">Off</button>
+              <button onclick="setMusicMode('beat')" id="mus-beat" class="bg-white/10 text-white font-bold py-1.5 rounded-xl cursor-pointer">Arena Beat</button>
+              <button onclick="setMusicMode('synth')" id="mus-synth" class="bg-white/10 text-white font-bold py-1.5 rounded-xl cursor-pointer">Synthwave</button>
+            </div>
+            <label class="block w-full bg-white/10 hover:bg-white/20 text-white font-bold py-2 px-3 rounded-xl text-center cursor-pointer transition">
+              🎶 Upload Custom MP3
+              <input type="file" accept="audio/*" onchange="handleCustomMp3Upload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <button onclick="startNewRound(); toggleStudio(false)" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 rounded-xl cursor-pointer shadow-lg transition">
+          🔄 Start New Battle Round
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. 22 COUNTRY DEFINITIONS & HIGH-RES OFFSCREEN CIRCULAR FLAG CACHE
+ *    (USA mapped as "America", glossy 3D spherical shading, NO text labels)
+ * ============================================================================
+ */
+const COUNTRIES = [
+  { code: 'IN', name: 'India', emoji: '🇮🇳', colors: ['#FF9933', '#FFFFFF', '#138808'], style: 'india' },
+  { code: 'US', name: 'America', emoji: '🇺🇸', colors: ['#B22234', '#FFFFFF', '#3C3B6E'], style: 'usa' },
+  { code: 'BR', name: 'Brazil', emoji: '🇧🇷', colors: ['#009C3B', '#FFDF00', '#002776'], style: 'brazil' },
+  { code: 'JP', name: 'Japan', emoji: '🇯🇵', colors: ['#FFFFFF', '#BC002D'], style: 'japan' },
+  { code: 'GB', name: 'UK', emoji: '🇬🇧', colors: ['#012169', '#FFFFFF', '#C8102E'], style: 'uk' },
+  { code: 'FR', name: 'France', emoji: '🇫🇷', colors: ['#002395', '#FFFFFF', '#ED2939'], style: 'v-tri' },
+  { code: 'DE', name: 'Germany', emoji: '🇩🇪', colors: ['#000000', '#DD0000', '#FFCE00'], style: 'h-tri' },
+  { code: 'AR', name: 'Argentina', emoji: '🇦🇷', colors: ['#74ACDF', '#FFFFFF', '#74ACDF'], style: 'argentina' },
+  { code: 'RU', name: 'Russia', emoji: '🇷🇺', colors: ['#FFFFFF', '#0039A6', '#D52B1E'], style: 'h-tri' },
+  { code: 'KR', name: 'South Korea', emoji: '🇰🇷', colors: ['#FFFFFF', '#CD2E3A', '#0047A0'], style: 'korea' },
+  { code: 'CA', name: 'Canada', emoji: '🇨🇦', colors: ['#FF0000', '#FFFFFF'], style: 'canada' },
+  { code: 'TR', name: 'Turkey', emoji: '🇹🇷', colors: ['#E30A17', '#FFFFFF'], style: 'turkey' },
+  { code: 'ES', name: 'Spain', emoji: '🇪🇸', colors: ['#AA151B', '#F1BF00', '#AA151B'], style: 'spain' },
+  { code: 'IT', name: 'Italy', emoji: '🇮🇹', colors: ['#009246', '#FFFFFF', '#CE2B37'], style: 'v-tri' },
+  { code: 'MX', name: 'Mexico', emoji: '🇲🇽', colors: ['#006847', '#FFFFFF', '#CE1126'], style: 'mexico' },
+  { code: 'PK', name: 'Pakistan', emoji: '🇵🇰', colors: ['#01411C', '#FFFFFF'], style: 'pakistan' },
+  { code: 'ID', name: 'Indonesia', emoji: '🇮🇩', colors: ['#FF0000', '#FFFFFF'], style: 'h-bi' },
+  { code: 'AU', name: 'Australia', emoji: '🇦🇺', colors: ['#00008B', '#FFFFFF', '#FF0000'], style: 'australia' },
+  { code: 'SA', name: 'Saudi Arabia', emoji: '🇸🇦', colors: ['#006C35', '#FFFFFF'], style: 'saudi' },
+  { code: 'AE', name: 'UAE', emoji: '🇦🇪', colors: ['#FF0000', '#00732F', '#FFFFFF', '#000000'], style: 'uae' },
+  { code: 'PT', name: 'Portugal', emoji: '🇵🇹', colors: ['#006600', '#FF0000', '#FFCC00'], style: 'portugal' },
+  { code: 'NG', name: 'Nigeria', emoji: '🇳🇬', colors: ['#008751', '#FFFFFF', '#008751'], style: 'v-tri' }
+];
+
+const flagCache = new Map();
+
+function getCachedFlagCanvas(country, size = 220) {
+  if (flagCache.has(country.code)) return flagCache.get(country.code);
+
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const g = off.getContext('2d');
+  const r = size / 2;
+
+  g.save();
+  g.beginPath();
+  g.arc(r, r, r, 0, Math.PI * 2);
+  g.clip();
+
+  const [c1, c2, c3] = country.colors;
+  switch (country.style) {
+    case 'h-tri':
+      g.fillStyle = c1; g.fillRect(0, 0, size, size / 3);
+      g.fillStyle = c2; g.fillRect(0, size / 3, size, size / 3);
+      g.fillStyle = c3; g.fillRect(0, (size / 3) * 2, size, size / 3);
+      break;
+    case 'v-tri':
+      g.fillStyle = c1; g.fillRect(0, 0, size / 3, size);
+      g.fillStyle = c2; g.fillRect(size / 3, 0, size / 3, size);
+      g.fillStyle = c3; g.fillRect((size / 3) * 2, 0, size / 3, size);
+      break;
+    case 'h-bi':
+      g.fillStyle = c1; g.fillRect(0, 0, size, size / 2);
+      g.fillStyle = c2; g.fillRect(0, size / 2, size, size / 2);
+      break;
+    case 'india':
+      g.fillStyle = '#FF9933'; g.fillRect(0, 0, size, size / 3);
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, size / 3, size, size / 3);
+      g.fillStyle = '#138808'; g.fillRect(0, (size / 3) * 2, size, size / 3);
+      g.strokeStyle = '#000080'; g.lineWidth = size * 0.024;
+      g.beginPath(); g.arc(r, r, size * 0.13, 0, Math.PI * 2); g.stroke();
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(r, r);
+        g.lineTo(r + Math.cos(a) * size * 0.13, r + Math.sin(a) * size * 0.13);
+        g.stroke();
+      }
+      break;
+    case 'usa':
+      for (let i = 0; i < 13; i++) {
+        g.fillStyle = i % 2 === 0 ? '#B22234' : '#FFFFFF';
+        g.fillRect(0, (i * size) / 13, size, size / 13 + 1);
+      }
+      g.fillStyle = '#3C3B6E';
+      g.fillRect(0, 0, size * 0.52, size * 0.54);
+      g.fillStyle = '#FFFFFF';
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          g.beginPath();
+          g.arc(size * (0.1 + col * 0.11), size * (0.1 + row * 0.11), size * 0.018, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      break;
+    case 'brazil':
+      g.fillStyle = '#009C3B'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFDF00';
+      g.beginPath();
+      g.moveTo(r, size * 0.13);
+      g.lineTo(size * 0.89, r);
+      g.lineTo(r, size * 0.87);
+      g.lineTo(size * 0.11, r);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#002776';
+      g.beginPath(); g.arc(r, r, size * 0.21, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = size * 0.025;
+      g.beginPath(); g.arc(r, r + size * 0.06, size * 0.21, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
+      break;
+    case 'japan':
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#BC002D'; g.beginPath(); g.arc(r, r, size * 0.27, 0, Math.PI * 2); g.fill();
+      break;
+    case 'uk':
+      g.fillStyle = '#012169'; g.fillRect(0, 0, size, size);
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = size * 0.16;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(size, size); g.moveTo(size, 0); g.lineTo(0, size); g.stroke();
+      g.strokeStyle = '#C8102E'; g.lineWidth = size * 0.08;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(size, size); g.moveTo(size, 0); g.lineTo(0, size); g.stroke();
+      g.fillStyle = '#FFFFFF'; g.fillRect(r - size * 0.12, 0, size * 0.24, size); g.fillRect(0, r - size * 0.12, size, size * 0.24);
+      g.fillStyle = '#C8102E'; g.fillRect(r - size * 0.07, 0, size * 0.14, size); g.fillRect(0, r - size * 0.07, size, size * 0.14);
+      break;
+    case 'argentina':
+      g.fillStyle = '#74ACDF'; g.fillRect(0, 0, size, size / 3);
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, size / 3, size, size / 3);
+      g.fillStyle = '#74ACDF'; g.fillRect(0, (size / 3) * 2, size, size / 3);
+      g.fillStyle = '#F6B40E'; g.beginPath(); g.arc(r, r, size * 0.11, 0, Math.PI * 2); g.fill();
+      break;
+    case 'korea':
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#CD2E3A'; g.beginPath(); g.arc(r, r, size * 0.24, Math.PI, 0); g.fill();
+      g.fillStyle = '#0047A0'; g.beginPath(); g.arc(r, r, size * 0.24, 0, Math.PI); g.fill();
+      break;
+    case 'canada':
+      g.fillStyle = '#FF0000'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFFFFF'; g.fillRect(size * 0.26, 0, size * 0.48, size);
+      g.fillStyle = '#FF0000'; g.beginPath(); g.arc(r, r, size * 0.15, 0, Math.PI * 2); g.fill();
+      break;
+    case 'turkey':
+      g.fillStyle = '#E30A17'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(size * 0.43, r, size * 0.22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#E30A17'; g.beginPath(); g.arc(size * 0.49, r, size * 0.175, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(size * 0.68, r, size * 0.06, 0, Math.PI * 2); g.fill();
+      break;
+    case 'spain':
+      g.fillStyle = '#AA151B'; g.fillRect(0, 0, size, size * 0.25);
+      g.fillStyle = '#F1BF00'; g.fillRect(0, size * 0.25, size, size * 0.5);
+      g.fillStyle = '#AA151B'; g.fillRect(0, size * 0.75, size, size * 0.25);
+      g.fillStyle = '#AA151B'; g.beginPath(); g.arc(size * 0.36, r, size * 0.08, 0, Math.PI * 2); g.fill();
+      break;
+    case 'mexico':
+      g.fillStyle = '#006847'; g.fillRect(0, 0, size / 3, size);
+      g.fillStyle = '#FFFFFF'; g.fillRect(size / 3, 0, size / 3, size);
+      g.fillStyle = '#CE1126'; g.fillRect((size / 3) * 2, 0, size / 3, size);
+      g.fillStyle = '#8B5A2B'; g.beginPath(); g.arc(r, r, size * 0.09, 0, Math.PI * 2); g.fill();
+      break;
+    case 'pakistan':
+      g.fillStyle = '#01411C'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, size * 0.27, size);
+      g.beginPath(); g.arc(size * 0.61, r, size * 0.22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#01411C'; g.beginPath(); g.arc(size * 0.67, r * 0.92, size * 0.19, 0, Math.PI * 2); g.fill();
+      break;
+    case 'australia':
+      g.fillStyle = '#00008B'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(size * 0.22, 0, size * 0.08, size * 0.46);
+      g.fillRect(0, size * 0.19, size * 0.48, size * 0.08);
+      g.fillStyle = '#FF0000';
+      g.fillRect(size * 0.24, 0, size * 0.04, size * 0.46);
+      g.fillRect(0, size * 0.21, size * 0.48, size * 0.04);
+      g.fillStyle = '#FFFFFF';
+      g.beginPath(); g.arc(size * 0.72, size * 0.35, size * 0.045, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(size * 0.72, size * 0.72, size * 0.055, 0, Math.PI * 2); g.fill();
+      break;
+    case 'saudi':
+      g.fillStyle = '#006C35'; g.fillRect(0, 0, size, size);
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(size * 0.25, size * 0.62, size * 0.5, size * 0.05);
+      g.fillRect(size * 0.3, size * 0.38, size * 0.4, size * 0.12);
+      break;
+    case 'uae':
+      g.fillStyle = '#FF0000'; g.fillRect(0, 0, size * 0.28, size);
+      g.fillStyle = '#00732F'; g.fillRect(size * 0.28, 0, size * 0.72, size / 3);
+      g.fillStyle = '#FFFFFF'; g.fillRect(size * 0.28, size / 3, size * 0.72, size / 3);
+      g.fillStyle = '#000000'; g.fillRect(size * 0.28, (size / 3) * 2, size * 0.72, size / 3);
+      break;
+    case 'portugal':
+      g.fillStyle = '#006600'; g.fillRect(0, 0, size * 0.38, size);
+      g.fillStyle = '#FF0000'; g.fillRect(size * 0.38, 0, size * 0.62, size);
+      g.fillStyle = '#FFCC00'; g.beginPath(); g.arc(size * 0.38, r, size * 0.14, 0, Math.PI * 2); g.fill();
+      break;
+    default:
+      g.fillStyle = c1; g.fillRect(0, 0, size, size / 2);
+      g.fillStyle = c2; g.fillRect(0, size / 2, size, size / 2);
+  }
+
+  // 3D Spherical Glossy Lighting & Rim Shading
+  const gloss = g.createRadialGradient(r * 0.62, r * 0.56, r * 0.04, r, r, r);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+  gloss.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
+  gloss.addColorStop(0.8, 'rgba(0, 0, 0, 0.18)');
+  gloss.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+  g.fillStyle = gloss;
+  g.fillRect(0, 0, size, size);
+
+  g.restore();
+  flagCache.set(country.code, off);
+  return off;
+}
+
+/**
+ * ============================================================================
+ * 2. GAME STATE & CONFIGURATION
+ * ============================================================================
+ */
+const COMMENT_PROMPT_LINE = "Type your favorite Country name on chat in join the battle, don't forget like and subscribe";
+
+const state = {
+  round: 1,
+  battleSeconds: 0,
+  tournamentSeconds: 15 * 60,
+  latestWinner: null,
+  winsMap: {},
+  votesMap: {},
+  eliminatedThisRound: [],
+
+  // Physics & Arena Settings
+  circleRadius: 170,
+  ringThickness: 6,
+  centerX: 0,
+  centerY: 0,
+  ringAngle: 0,
+  gapDeg: 33,
+  ballCount: 10,
+  ballSpeedMult: 1.0,
+  ringSpeedMult: 0.7,
+  gravityMult: 1.0,
+  eliminationCooldown: 0,
+
+  // Active Entities
+  balls: [],
+  particles: [],
+  confetti: [],
+
+  // Round Lifecycle
+  phase: 'fighting', // 'fighting' | 'celebrating'
+  winnerBall: null,
+  celebrationTimer: 0,
+  isAnnouncingWinner: false,
+  promptsSpokenThisRound: 0,
+
+  // Audio & UI Toggles
+  audioUnlocked: false,
+  soundEnabled: true,
+  voiceGender: 'female',
+  musicMode: 'off',
+  showTopVoicePill: true,
+  showAutoComments: true,
+  showManualVote: false
+};
+
+/**
+ * ============================================================================
+ * 3. DUAL-LAYER VOICE ANNOUNCER (Joanna Female / Matthew Male) & WEB AUDIO SFX
+ * ============================================================================
+ */
+let audioCtx = null;
+let ttsAudio = null;
+let customBgAudio = null;
+let musicInterval = null;
+
+function initAudioContext() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function handleAudioButtonClick() {
+  unlockAudio(true);
+}
+
+function unlockAudio(speakPrompt = false) {
+  initAudioContext();
+  try {
+    if (!ttsAudio) {
+      ttsAudio = new Audio();
+    }
+    ttsAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+    ttsAudio.play().catch(() => {});
+  } catch (e) {}
+
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.getVoices(); } catch (e) {}
+  }
+
+  const wasLocked = !state.audioUnlocked;
+  state.audioUnlocked = true;
+  updateAudioButtonUI();
+
+  if ((wasLocked || speakPrompt) && state.soundEnabled) {
+    if (state.promptsSpokenThisRound < 2) {
+      state.promptsSpokenThisRound += 1;
+    }
+    speakPartyVoice(COMMENT_PROMPT_LINE);
+  }
+}
+
+function updateAudioButtonUI() {
+  const btn = document.getElementById('btnAudioUnlock');
+  const icon = document.getElementById('audioBtnIcon');
+  const txt = document.getElementById('audioBtnText');
+  if (!btn) return;
+
+  if (!state.soundEnabled) {
+    btn.classList.remove('audio-pulse', 'bg-emerald-500', 'text-slate-950');
+    btn.classList.add('glass-hud', 'text-rose-400');
+    icon.textContent = '🔇';
+    txt.textContent = 'Muted';
+  } else if (state.audioUnlocked) {
+    btn.classList.remove('audio-pulse', 'bg-emerald-500', 'text-slate-950', 'text-rose-400');
+    btn.classList.add('glass-hud', 'text-emerald-400');
+    icon.textContent = '🔊';
+    txt.textContent = state.voiceGender === 'female' ? 'Female ON' : 'Male ON';
+  }
+}
+
+function toggleMasterMute() {
+  state.soundEnabled = !state.soundEnabled;
+  const btn = document.getElementById('btnMasterMute');
+  if (state.soundEnabled) {
+    btn.textContent = 'SOUND: ON';
+    btn.className = 'bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-full text-[10px] cursor-pointer';
+    unlockAudio(true);
+  } else {
+    btn.textContent = 'SOUND: OFF';
+    btn.className = 'bg-rose-500 text-white font-black px-2.5 py-1 rounded-full text-[10px] cursor-pointer';
+    if (ttsAudio) ttsAudio.pause();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (customBgAudio) customBgAudio.pause();
+  }
+  updateAudioButtonUI();
+}
+
+function setVoiceGender(gender) {
+  state.voiceGender = gender;
+  const fBtn = document.getElementById('btnVoiceFemale');
+  const mBtn = document.getElementById('btnVoiceMale');
+  if (gender === 'female') {
+    fBtn.className = 'bg-amber-400 text-slate-950 font-black py-2 rounded-xl cursor-pointer transition';
+    mBtn.className = 'bg-white/10 text-white font-bold py-2 rounded-xl cursor-pointer transition';
+  } else {
+    mBtn.className = 'bg-amber-400 text-slate-950 font-black py-2 rounded-xl cursor-pointer transition';
+    fBtn.className = 'bg-white/10 text-white font-bold py-2 rounded-xl cursor-pointer transition';
+  }
+  updateAudioButtonUI();
+  unlockAudio(true);
+}
+
+function fallbackWebSpeech(text, isFemale, onComplete) {
+  if (!('speechSynthesis' in window)) {
+    if (onComplete) setTimeout(onComplete, 2400);
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (onComplete) onComplete();
+    };
+    const safetyTimer = setTimeout(finish, Math.max(2600, text.length * 100));
+
+    setTimeout(() => {
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      if (voices && voices.length > 0) {
+        const en = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+        const pool = en.length > 0 ? en : voices;
+        const match = pool.find(v => {
+          const n = v.name.toLowerCase();
+          return isFemale
+            ? (n.includes('female') || n.includes('samantha') || n.includes('zira') || n.includes('aria') || n.includes('jenny') || n.includes('google us english'))
+            : (n.includes('male') || n.includes('david') || n.includes('alex') || n.includes('daniel') || n.includes('guy') || n.includes('mark'));
+        });
+        if (match) utter.voice = match;
+      }
+      utter.pitch = isFemale ? 1.24 : 0.85;
+      utter.rate = 1.03;
+      utter.volume = 1.0;
+      utter.onend = () => { clearTimeout(safetyTimer); finish(); };
+      utter.onerror = () => { clearTimeout(safetyTimer); finish(); };
+      window.speechSynthesis.speak(utter);
+    }, 45);
+  } catch (e) {
+    if (onComplete) setTimeout(onComplete, 2400);
+  }
+}
+
+function speakPartyVoice(text, onComplete) {
+  if (!state.soundEnabled || !state.audioUnlocked) {
+    if (onComplete) setTimeout(onComplete, 2000);
+    return;
+  }
+  initAudioContext();
+
+  const isFemale = state.voiceGender === 'female';
+  const voiceName = isFemale ? 'Joanna' : 'Matthew';
+  const urls = [
+    `https://api.streamelements.com/kappa/v2/speech?voice=${voiceName}&text=${encodeURIComponent(text)}`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${isFemale ? 'en-US' : 'en-GB'}&client=tw-ob`
+  ];
+
+  let finished = false;
+  const finishOnce = () => {
+    if (finished) return;
+    finished = true;
+    if (onComplete) onComplete();
+  };
+
+  let cloudStarted = false;
+  fallbackWebSpeech(text, isFemale, () => {
+    if (!cloudStarted) finishOnce();
+  });
+
+  let idx = 0;
+  const tryNextUrl = () => {
+    if (idx >= urls.length) return;
+    const currentUrl = urls[idx++];
+    try {
+      if (!ttsAudio) {
+        ttsAudio = new Audio();
+      }
+      ttsAudio.pause();
+      ttsAudio.src = currentUrl;
+      ttsAudio.volume = 1.0;
+      ttsAudio.onplaying = () => {
+        cloudStarted = true;
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+      };
+      ttsAudio.onended = () => finishOnce();
+      ttsAudio.onerror = () => tryNextUrl();
+      const p = ttsAudio.play();
+      if (p !== undefined) {
+        p.catch(() => tryNextUrl());
+      }
+    } catch (e) {
+      tryNextUrl();
+    }
+  };
+  tryNextUrl();
+}
+
+function testPartyWinnerVoice() {
+  unlockAudio(false);
+  playPartyFanfareSfx();
+  const sample = state.latestWinner ? state.latestWinner.name : 'America';
+  speakPartyVoice(`${sample} for the win!`);
+}
+
+function testCommentPromptVoice() {
+  unlockAudio(false);
+  speakPartyVoice(COMMENT_PROMPT_LINE);
+}
+
+// Procedural Web Audio API Sound Effects
+function playBounceSfx(intensity = 0.5) {
+  if (!state.soundEnabled || !state.audioUnlocked || !audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    const baseFreq = 190 + Math.min(1, intensity) * 260 + Math.random() * 55;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(75, now + 0.065);
+
+    gain.gain.setValueAtTime(Math.min(0.16, 0.04 + intensity * 0.11), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.075);
+  } catch (e) {}
+}
+
+function playEliminationSfx() {
+  if (!state.soundEnabled || !state.audioUnlocked || !audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(85, now + 0.28);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  } catch (e) {}
+}
+
+function playPartyFanfareSfx() {
+  if (!state.soundEnabled || !state.audioUnlocked || !audioCtx) return;
+  try {
+    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+    notes.forEach((freq, i) => {
+      const now = audioCtx.currentTime + i * 0.085;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    });
+  } catch (e) {}
+}
+
+/**
+ * ============================================================================
+ * 4. STUDIO CONTROLS, BACKGROUND, MUSIC & VISIBILITY TOGGLES
+ * ============================================================================
+ */
+function toggleStudio(open) {
+  document.getElementById('studioDrawer').classList.toggle('hidden', !open);
+}
+
+function updateStudioSliders() {
+  state.circleRadius = parseInt(document.getElementById('rngCircleSize').value, 10);
+  state.ringThickness = parseInt(document.getElementById('rngRingThickness').value, 10);
+  state.ballCount = parseInt(document.getElementById('rngBallCount').value, 10);
+  state.ballSpeedMult = parseFloat(document.getElementById('rngBallSpeed').value);
+  state.ringSpeedMult = parseFloat(document.getElementById('rngRingSpeed').value);
+  state.gravityMult = parseFloat(document.getElementById('rngGravity').value);
+  state.gapDeg = parseInt(document.getElementById('rngGapSize').value, 10);
+
+  document.getElementById('valCircleSize').textContent = `${state.circleRadius}px`;
+  document.getElementById('valRingThickness').textContent = `${state.ringThickness}px`;
+  document.getElementById('valBallCount').textContent = `${state.ballCount}`;
+  document.getElementById('valBallSpeed').textContent = `${state.ballSpeedMult.toFixed(1)}x`;
+  document.getElementById('valRingSpeed').textContent = `${state.ringSpeedMult.toFixed(1)}x`;
+  document.getElementById('valGravity').textContent = `${state.gravityMult.toFixed(1)}x`;
+  document.getElementById('valGapSize').textContent = `${state.gapDeg}°`;
+
+  positionArenaHuds();
+}
+
+function setArenaTheme(themeName) {
+  const container = document.getElementById('app-container');
+  container.style.background = '';
+  container.classList.remove('theme-pitch-black', 'theme-midnight-cosmos', 'theme-neon-grid', 'theme-royal-velvet');
+  container.classList.add(`theme-${themeName}`);
+}
+
+function setCustomBgColor(hexColor) {
+  const container = document.getElementById('app-container');
+  container.classList.remove('theme-pitch-black', 'theme-midnight-cosmos', 'theme-neon-grid', 'theme-royal-velvet');
+  container.style.background = hexColor;
+}
+
+function handleBgImageUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const layer = document.getElementById('customBgLayer');
+    layer.style.backgroundImage = `url('${ev.target.result}')`;
+    layer.style.opacity = '0.72';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearBgImage() {
+  const layer = document.getElementById('customBgLayer');
+  layer.style.backgroundImage = '';
+  layer.style.opacity = '0';
+  setArenaTheme('midnight-cosmos');
+}
+
+function setMusicMode(mode) {
+  state.musicMode = mode;
+  ['off', 'beat', 'synth'].forEach(m => {
+    const b = document.getElementById(`mus-${m}`);
+    if (b) {
+      b.className = m === mode
+        ? 'bg-amber-400 text-slate-950 font-black py-1.5 rounded-xl cursor-pointer'
+        : 'bg-white/10 text-white font-bold py-1.5 rounded-xl cursor-pointer';
+    }
+  });
+
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+  if (customBgAudio) {
+    customBgAudio.pause();
+  }
+
+  if (mode === 'off') return;
+  unlockAudio(false);
+
+  let step = 0;
+  const beatNotes = [110, 110, 146.83, 130.81, 110, 164.81, 146.83, 130.81];
+  const synthNotes = [220, 261.63, 329.63, 392.00, 329.63, 261.63, 293.66, 349.23];
+
+  musicInterval = setInterval(() => {
+    if (!state.soundEnabled || !state.audioUnlocked || !audioCtx || state.musicMode === 'off') return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const notes = state.musicMode === 'beat' ? beatNotes : synthNotes;
+    osc.type = state.musicMode === 'beat' ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(notes[step % notes.length], now);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+    step++;
+  }, 260);
+}
+
+function handleCustomMp3Upload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  setMusicMode('off');
+  const url = URL.createObjectURL(file);
+  if (!customBgAudio) {
+    customBgAudio = new Audio();
+    customBgAudio.loop = true;
+  }
+  customBgAudio.src = url;
+  customBgAudio.volume = 0.35;
+  unlockAudio(false);
+  customBgAudio.play().catch(() => {});
+}
+
+function toggleTopVoicePill() {
+  state.showTopVoicePill = !state.showTopVoicePill;
+  const btn = document.getElementById('btnToggleTopVoicePill');
+  const wrapper = document.getElementById('topVoicePillWrapper');
+  btn.textContent = state.showTopVoicePill ? 'ON' : 'OFF';
+  btn.className = state.showTopVoicePill
+    ? 'bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-full text-[11px] cursor-pointer'
+    : 'bg-white/15 text-white font-bold px-3 py-1 rounded-full text-[11px] cursor-pointer';
+  wrapper.classList.toggle('hidden', !state.showTopVoicePill);
+}
+
+function toggleAutoComments() {
+  state.showAutoComments = !state.showAutoComments;
+  const btn = document.getElementById('btnToggleAutoComments');
+  const box = document.getElementById('autoCommentBox');
+  btn.textContent = state.showAutoComments ? 'ON' : 'OFF';
+  btn.className = state.showAutoComments
+    ? 'bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-full text-[11px] cursor-pointer'
+    : 'bg-white/15 text-white font-bold px-3 py-1 rounded-full text-[11px] cursor-pointer';
+  box.classList.toggle('hidden', !state.showAutoComments);
+}
+
+function toggleManualVote() {
+  state.showManualVote = !state.showManualVote;
+  const btn = document.getElementById('btnToggleManualVote');
+  const box = document.getElementById('manualVoteContainer');
+  btn.textContent = state.showManualVote ? 'ON' : 'OFF';
+  btn.className = state.showManualVote
+    ? 'bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-full text-[11px] cursor-pointer'
+    : 'bg-white/15 text-white font-bold px-3 py-1 rounded-full text-[11px] cursor-pointer';
+  box.classList.toggle('hidden', !state.showManualVote);
+}
+
+/**
+ * ============================================================================
+ * 5. HUD UPDATES, ELIMINATIONS & AUTO-SCROLLING LIVE VIEWER CHAT
+ * ============================================================================
+ */
+function formatMMSS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mins = String(Math.floor(s / 60)).padStart(2, '0');
+  const secs = String(s % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+function updateTopHudTimers() {
+  document.getElementById('hudBattleTime').textContent = formatMMSS(state.battleSeconds);
+  document.getElementById('hudTournamentTime').textContent = formatMMSS(state.tournamentSeconds);
+}
+
+function updateLatestWinnerHud(country) {
+  state.latestWinner = country;
+  state.winsMap[country.code] = (state.winsMap[country.code] || 0) + 1;
+
+  const sorted = Object.entries(state.winsMap).sort((a, b) => b[1] - a[1]);
+  const rank = sorted.findIndex(([code]) => code === country.code) + 1;
+  const wins = state.winsMap[country.code];
+
+  document.getElementById('hudLatestWinner').textContent = `${country.emoji} ${country.name.toUpperCase()}`;
+  document.getElementById('hudWinnerRank').textContent = `#${rank} • ${wins} ${wins === 1 ? 'WIN' : 'WINS'}`;
+}
+
+function recordEliminatedCountry(country) {
+  state.eliminatedThisRound.unshift(country);
+
+  const banner = document.getElementById('latestElimBanner');
+  banner.innerHTML = `
+    <div class="elim-animate px-4 py-1 rounded-full bg-rose-950/85 border border-rose-500/60 backdrop-blur-md shadow-[0_0_24px_rgba(244,63,94,0.45)] flex items-center gap-2">
+      <span class="text-[10px] font-black tracking-widest uppercase text-rose-400">ELIMINATED</span>
+      <span class="text-sm">${country.emoji}</span>
+      <span class="font-display text-xs sm:text-sm font-black tracking-wider uppercase text-white">${country.name}</span>
+    </div>
+  `;
+
+  const row = document.getElementById('elimHistoryRow');
+  row.innerHTML = state.eliminatedThisRound.slice(0, 6).map((c, idx) => `
+    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${idx === 0 ? 'bg-rose-500/25 border-rose-400/50 text-white' : 'bg-white/[0.06] border-white/10 text-slate-300'} flex items-center gap-1">
+      <span>${c.emoji}</span>
+      <span>${c.name}</span>
+    </span>
+  `).join('');
+}
+
+const VIEWER_NAMES = [
+  'Aarav_YT', 'Sofia_BR', 'LiamGamer', 'Kenji_JP', 'RohanLive',
+  'Elena_ES', 'Noah_US', 'ZoyaKhan', 'Lucas_AR', 'Mina_KR',
+  'Vikram99', 'Chloe_UK', 'Mateo_MX', 'Yusuf_TR', 'DevPlays'
+];
+
+const CHAT_TEMPLATES = [
+  (c) => `${c.emoji} ${c.name.toUpperCase()} FOR THE WIN!!`,
+  (c) => `Go ${c.name} ${c.emoji}${c.emoji}!!`,
+  (c) => `${c.name} ${c.emoji} easy win bro 🔥`,
+  (c) => `Vote ${c.name} ${c.emoji} ❤️`,
+  (c) => `${c.emoji} ${c.name} is unstoppable!`
+];
+
+function pushLiveComment(viewer, text, badgeColor = 'text-amber-300') {
+  const box = document.getElementById('autoCommentBox');
+  if (!box) return;
+
+  const item = document.createElement('div');
+  item.className = 'chat-item glass-hud px-3 py-1 rounded-full flex items-center gap-2 text-[11px] w-fit max-w-full';
+  item.innerHTML = `
+    <span class="font-extrabold ${badgeColor} shrink-0">${viewer}:</span>
+    <span class="text-white/95 font-semibold truncate">${text}</span>
+  `;
+  box.appendChild(item);
+
+  while (box.children.length > 3) {
+    box.removeChild(box.firstChild);
+  }
+}
+
+function handleManualVote() {
+  const input = document.getElementById('manualVoteInput');
+  const raw = input.value.trim();
+  if (!raw) return;
+  input.value = '';
+  unlockAudio(false);
+
+  const q = raw.toLowerCase();
+  const matched = COUNTRIES.find(c =>
+    c.name.toLowerCase().includes(q) ||
+    (q === 'usa' && c.code === 'US') ||
+    c.code.toLowerCase() === q ||
+    raw.includes(c.emoji)
+  );
+
+  if (matched) {
+    state.votesMap[matched.code] = (state.votesMap[matched.code] || 0) + 3;
+    pushLiveComment('YOU ⭐', `${matched.emoji} ${matched.name.toUpperCase()} (+3 VOTES)`, 'text-emerald-400');
+  } else {
+    pushLiveComment('YOU ⭐', raw, 'text-emerald-400');
+  }
+}
+
+// Auto-comment stream interval
+setInterval(() => {
+  if (!state.showAutoComments) return;
+  const country = COUNTRIES[Math.floor(Math.random() * COUNTRIES.length)];
+  const viewer = VIEWER_NAMES[Math.floor(Math.random() * VIEWER_NAMES.length)];
+  const msg = CHAT_TEMPLATES[Math.floor(Math.random() * CHAT_TEMPLATES.length)](country);
+  state.votesMap[country.code] = (state.votesMap[country.code] || 0) + 1;
+  pushLiveComment(viewer, msg);
+}, 1350);
+
+/**
+ * ============================================================================
+ * 6. RESPONSIVE CANVAS, HUD ALIGNMENT & 60-120 FPS BATTLE PHYSICS ENGINE
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  state.centerX = w / 2;
+  state.centerY = h * 0.47;
+
+  const maxSafeRadius = Math.min(w * 0.42, h * 0.27);
+  if (state.circleRadius > maxSafeRadius && maxSafeRadius >= 115) {
+    state.circleRadius = Math.floor(maxSafeRadius);
+    const rng = document.getElementById('rngCircleSize');
+    const lbl = document.getElementById('valCircleSize');
+    if (rng) rng.value = state.circleRadius;
+    if (lbl) lbl.textContent = `${state.circleRadius}px`;
+  }
+
+  positionArenaHuds();
+}
+
+function positionArenaHuds() {
+  const topHud = document.getElementById('topArenaHud');
+  const botHud = document.getElementById('bottomArenaHud');
+  if (!topHud || !botHud) return;
+
+  const topY = Math.max(58, state.centerY - state.circleRadius - 90);
+  const botY = Math.min(window.innerHeight - 148, state.centerY + state.circleRadius + 16);
+
+  topHud.style.top = `${topY}px`;
+  botHud.style.top = `${botY}px`;
+}
+
+function selectContendersForRound() {
+  const pool = [...COUNTRIES].sort((a, b) => {
+    const va = (state.votesMap[a.code] || 0) + Math.random() * 2.5;
+    const vb = (state.votesMap[b.code] || 0) + Math.random() * 2.5;
+    return vb - va;
+  });
+  return pool.slice(0, state.ballCount);
+}
+
+function startNewRound() {
+  state.phase = 'fighting';
+  state.winnerBall = null;
+  state.celebrationTimer = 0;
+  state.isAnnouncingWinner = false;
+  state.battleSeconds = 0;
+  state.eliminationCooldown = 1.2;
+  state.promptsSpokenThisRound = 0;
+  state.particles = [];
+  state.confetti = [];
+  state.eliminatedThisRound = [];
+
+  document.getElementById('hudRoundNum').textContent = state.round;
+  document.getElementById('elimHistoryRow').innerHTML = '';
+  document.getElementById('latestElimBanner').innerHTML = `
+    <div class="px-3.5 py-1 rounded-full bg-rose-950/75 border border-rose-500/40 backdrop-blur-md shadow-[0_0_20px_rgba(244,63,94,0.3)] flex items-center gap-2">
+      <span class="text-[10px] font-black tracking-widest uppercase text-rose-400">ROUND ${state.round} LIVE</span>
+      <span class="text-xs font-extrabold text-white/90">LAST COUNTRY STANDING WINS</span>
+    </div>
+  `;
+  updateTopHudTimers();
+
+  const contenders = selectContendersForRound();
+  const ballR = Math.max(15, Math.min(23, state.circleRadius * 0.118));
+  const spawnRingR = state.circleRadius * 0.48;
+
+  state.balls = contenders.map((country, i) => {
+    const angle = (i / contenders.length) * Math.PI * 2 + Math.random() * 0.25;
+    const speed = 2.6 + Math.random() * 1.4;
+    const vAngle = angle + Math.PI * 0.65 + (Math.random() - 0.5) * 0.5;
+    return {
+      country,
+      x: state.centerX + Math.cos(angle) * spawnRingR,
+      y: state.centerY + Math.sin(angle) * spawnRingR,
+      vx: Math.cos(vAngle) * speed,
+      vy: Math.sin(vAngle) * speed,
+      r: ballR,
+      trail: [],
+      eliminated: false
+    };
+  });
+
+  // Speak the comment prompt #1 near the start of every battle round
+  if (state.audioUnlocked && state.soundEnabled) {
+    state.promptsSpokenThisRound = 1;
+    setTimeout(() => {
+      if (state.phase === 'fighting') {
+        speakPartyVoice(COMMENT_PROMPT_LINE);
+      }
+    }, 650);
+  }
+}
+
+function normalizeAngle(a) {
+  let res = a % (Math.PI * 2);
+  if (res < 0) res += Math.PI * 2;
+  return res;
+}
+
+function isAngleInsideExitGap(angle) {
+  const halfGap = ((state.gapDeg * Math.PI) / 180) * 0.5;
+  const gapCenter = normalizeAngle(state.ringAngle);
+  const a = normalizeAngle(angle);
+  let diff = Math.abs(a - gapCenter);
+  if (diff > Math.PI) diff = Math.PI * 2 - diff;
+  return diff <= halfGap;
+}
+
+function spawnImpactSparks(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1.5 + Math.random() * 4.2;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 1.0,
+      color,
+      size: 2 + Math.random() * 2.5
+    });
+  }
+}
+
+function spawnWinnerConfetti() {
+  const palette = ['#FBBF24', '#FDE047', '#34D399', '#38BDF8', '#F43F5E', '#FFFFFF'];
+  for (let i = 0; i < 95; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2.5 + Math.random() * 7.8;
+    state.confetti.push({
+      x: state.centerX,
+      y: state.centerY,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 2.2,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.25,
+      color: palette[i % palette.length],
+      w: 5 + Math.random() * 5,
+      h: 3 + Math.random() * 4,
+      life: 1.0
+    });
+  }
+}
+
+function triggerWinnerCelebration(ball) {
+  state.phase = 'celebrating';
+  state.winnerBall = ball;
+  state.celebrationTimer = 2.8;
+  state.isAnnouncingWinner = true;
+
+  updateLatestWinnerHud(ball.country);
+  playPartyFanfareSfx();
+  spawnWinnerConfetti();
+
+  speakPartyVoice(`${ball.country.name} for the win!`, () => {
+    // Wait a 1.2s buffer after winner speech completely finishes before starting the next round
+    setTimeout(() => {
+      state.isAnnouncingWinner = false;
+    }, 1200);
+  });
+
+  const banner = document.getElementById('latestElimBanner');
+  banner.innerHTML = `
+    <div class="elim-animate px-4 py-1 rounded-full bg-gradient-to-r from-amber-500/30 via-yellow-400/30 to-amber-500/30 border border-amber-300/70 backdrop-blur-md shadow-[0_0_28px_rgba(251,191,36,0.5)] flex items-center gap-2">
+      <span class="text-sm">👑</span>
+      <span class="font-display text-xs sm:text-sm font-black tracking-wider uppercase text-amber-200">${ball.country.name} WINS!</span>
+    </div>
+  `;
+}
+
+// 1-Second Clock Ticker for Battle Time, 2nd Prompt Trigger & 15:00 Tournament Countdown
+setInterval(() => {
+  if (state.phase === 'fighting') {
+    state.battleSeconds += 1;
+    // Speak the comment prompt a 2nd time midway through the battle round
+    if (
+      state.audioUnlocked &&
+      state.soundEnabled &&
+      state.promptsSpokenThisRound === 1 &&
+      (state.battleSeconds >= 9 || state.balls.length <= Math.max(3, Math.floor(state.ballCount / 2)))
+    ) {
+      state.promptsSpokenThisRound = 2;
+      speakPartyVoice(COMMENT_PROMPT_LINE);
+    }
+  }
+  state.tournamentSeconds = state.tournamentSeconds > 0 ? state.tournamentSeconds - 1 : 15 * 60;
+  updateTopHudTimers();
+}, 1000);
+
+function updatePhysics(dt) {
+  // Rotate arena ring smoothly
+  state.ringAngle = normalizeAngle(state.ringAngle + 1.15 * state.ringSpeedMult * dt);
+
+  if (state.eliminationCooldown > 0) {
+    state.eliminationCooldown = Math.max(0, state.eliminationCooldown - dt);
+  }
+
+  // Update sparks & confetti
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= dt * 2.2;
+    if (p.life <= 0) state.particles.splice(i, 1);
+  }
+
+  for (let i = state.confetti.length - 1; i >= 0; i--) {
+    const c = state.confetti[i];
+    c.x += c.vx;
+    c.y += c.vy;
+    c.vy += 0.14;
+    c.rot += c.vRot;
+    c.life -= dt * 0.34;
+    if (c.life <= 0) state.confetti.splice(i, 1);
+  }
+
+  if (state.phase === 'celebrating' && state.winnerBall) {
+    // Smoothly center and expand the winning country ball
+    const targetR = state.circleRadius * 0.46;
+    state.winnerBall.x += (state.centerX - state.winnerBall.x) * 0.12;
+    state.winnerBall.y += (state.centerY - state.winnerBall.y) * 0.12;
+    state.winnerBall.r += (targetR - state.winnerBall.r) * 0.1;
+
+    // Emit ambient golden sparkles around the winning ball
+    if (Math.random() < 0.35) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = state.winnerBall.r * (0.9 + Math.random() * 0.4);
+      state.particles.push({
+        x: state.winnerBall.x + Math.cos(a) * dist,
+        y: state.winnerBall.y + Math.sin(a) * dist,
+        vx: Math.cos(a) * 0.8,
+        vy: Math.sin(a) * 0.8 - 0.5,
+        life: 1.0,
+        color: '#FDE047',
+        size: 2.2 + Math.random() * 2.2
+      });
+    }
+
+    state.celebrationTimer -= dt;
+    // Start next round ONLY after both minimum celebration timer AND winner speech + buffer complete
+    if (state.celebrationTimer <= 0 && !state.isAnnouncingWinner) {
+      state.round += 1;
+      startNewRound();
+    }
+    return;
+  }
+
+  const gravity = 0.085 * state.gravityMult;
+  const maxSpeed = 7.4 * state.ballSpeedMult;
+  const minSpeed = 2.4 * state.ballSpeedMult;
+  const innerWallRadius = Math.max(40, state.circleRadius - state.ringThickness * 0.5);
+
+  for (let i = state.balls.length - 1; i >= 0; i--) {
+    const b = state.balls[i];
+
+    // Record short smooth motion trail
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 7) b.trail.shift();
+
+    b.vy += gravity;
+    b.x += b.vx * state.ballSpeedMult;
+    b.y += b.vy * state.ballSpeedMult;
+
+    // Speed clamping so battles stay dynamic and controlled
+    const spd = Math.hypot(b.vx, b.vy);
+    if (spd > maxSpeed) {
+      b.vx = (b.vx / spd) * maxSpeed;
+      b.vy = (b.vy / spd) * maxSpeed;
+    } else if (spd < minSpeed && spd > 0.01) {
+      b.vx = (b.vx / spd) * minSpeed;
+      b.vy = (b.vy / spd) * minSpeed;
+    }
+
+    const dx = b.x - state.centerX;
+    const dy = b.y - state.centerY;
+    const dist = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+
+    if (dist + b.r >= innerWallRadius) {
+      const canExit =
+        state.balls.length > 1 &&
+        state.eliminationCooldown <= 0 &&
+        isAngleInsideExitGap(angle);
+
+      if (canExit) {
+        // Strict 1-by-1 elimination cooldown (1.8 seconds)
+        state.eliminationCooldown = 1.8;
+        playEliminationSfx();
+        spawnImpactSparks(b.x, b.y, b.country.colors[0], 18);
+        recordEliminatedCountry(b.country);
+        state.balls.splice(i, 1);
+
+        if (state.balls.length === 1) {
+          triggerWinnerCelebration(state.balls[0]);
+          return;
+        }
+        continue;
+      } else {
+        // Elastic reflection off the circular wall + subtle tangential ring spin boost
+        const nx = dx / (dist || 1);
+        const ny = dy / (dist || 1);
+        b.x = state.centerX + nx * (innerWallRadius - b.r - 0.5);
+        b.y = state.centerY + ny * (innerWallRadius - b.r - 0.5);
+
+        const dot = b.vx * nx + b.vy * ny;
+        if (dot > 0) {
+          b.vx -= 2 * dot * nx;
+          b.vy -= 2 * dot * ny;
+          const tx = -ny;
+          const ty = nx;
+          b.vx += tx * 0.35 * state.ringSpeedMult;
+          b.vy += ty * 0.35 * state.ringSpeedMult;
+
+          if (dot > 1.8) {
+            playBounceSfx(dot / 8);
+            spawnImpactSparks(b.x + nx * b.r, b.y + ny * b.r, '#FFFFFF', 4);
+          }
+        }
+      }
+    }
+  }
+
+  // Ball-to-Ball Elastic Collisions
+  for (let i = 0; i < state.balls.length; i++) {
+    for (let j = i + 1; j < state.balls.length; j++) {
+      const a = state.balls[i];
+      const b = state.balls[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.r + b.r;
+
+      if (dist > 0 && dist < minDist) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = (minDist - dist) * 0.5;
+
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        const rvx = b.vx - a.vx;
+        const rvy = b.vy - a.vy;
+        const velAlongNormal = rvx * nx + rvy * ny;
+
+        if (velAlongNormal < 0) {
+          const impulse = -velAlongNormal * 0.98;
+          a.vx -= impulse * nx;
+          a.vy -= impulse * ny;
+          b.vx += impulse * nx;
+          b.vy += impulse * ny;
+
+          if (Math.abs(velAlongNormal) > 2.2) {
+            playBounceSfx(Math.abs(velAlongNormal) / 9);
+            spawnImpactSparks((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, '#FBBF24', 5);
+          }
+        }
+      }
+    }
+  }
+}
+
+function drawCrown(x, y, radius) {
+  ctx.save();
+  ctx.translate(x, y);
+  const w = radius * 0.95;
+  const h = radius * 0.55;
+
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = '#FBBF24';
+  ctx.strokeStyle = '#FEF08A';
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, 0);
+  ctx.lineTo(-w * 0.55, -h * 0.85);
+  ctx.lineTo(-w * 0.2, -h * 0.35);
+  ctx.lineTo(0, -h);
+  ctx.lineTo(w * 0.2, -h * 0.35);
+  ctx.lineTo(w * 0.55, -h * 0.85);
+  ctx.lineTo(w * 0.5, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderArena() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle radial arena floor glow
+  const floorGlow = ctx.createRadialGradient(
+    state.centerX, state.centerY, state.circleRadius * 0.1,
+    state.centerX, state.centerY, state.circleRadius * 1.15
+  );
+  floorGlow.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+  floorGlow.addColorStop(0.85, 'rgba(56, 189, 248, 0.05)');
+  floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = floorGlow;
+  ctx.beginPath();
+  ctx.arc(state.centerX, state.centerY, state.circleRadius * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Draw Rotating Arena Boundary Circle with Exit Gap & Custom Thickness
+  const halfGapRad = ((state.gapDeg * Math.PI) / 180) * 0.5;
+  const startArc = state.ringAngle + halfGapRad;
+  const endArc = state.ringAngle + Math.PI * 2 - halfGapRad;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = state.ringThickness;
+  ctx.strokeStyle = state.eliminationCooldown > 0 ? 'rgba(251, 191, 36, 0.94)' : '#FFFFFF';
+  ctx.shadowColor = state.eliminationCooldown > 0 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(255, 255, 255, 0.65)';
+  ctx.shadowBlur = 16;
+
+  ctx.beginPath();
+  ctx.arc(state.centerX, state.centerY, state.circleRadius, startArc, endArc);
+  ctx.stroke();
+
+  // Glowing exit gap edge markers scaled with ring thickness
+  const p1x = state.centerX + Math.cos(startArc) * state.circleRadius;
+  const p1y = state.centerY + Math.sin(startArc) * state.circleRadius;
+  const p2x = state.centerX + Math.cos(endArc) * state.circleRadius;
+  const p2y = state.centerY + Math.sin(endArc) * state.circleRadius;
+  const dotR = Math.max(3, state.ringThickness * 0.65);
+
+  ctx.fillStyle = '#F43F5E';
+  ctx.shadowColor = '#F43F5E';
+  ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(p1x, p1y, dotR, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p2x, p2y, dotR, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Draw Country Flag Balls (Pure glossy circular flags, NO text/letters, NO mid-battle crowns)
+  state.balls.forEach((b) => {
+    if (state.phase === 'fighting' && b.trail.length > 1) {
+      for (let t = 0; t < b.trail.length; t++) {
+        const pt = b.trail[t];
+        const alpha = ((t + 1) / b.trail.length) * 0.16;
+        ctx.fillStyle = b.country.colors[0];
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, b.r * ((t + 1) / b.trail.length) * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const flagImg = getCachedFlagCanvas(b.country);
+    ctx.save();
+    if (state.phase === 'celebrating' && state.winnerBall === b) {
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.9)';
+      ctx.shadowBlur = 32;
+    } else {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 8;
+    }
+
+    ctx.drawImage(flagImg, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+
+    ctx.lineWidth = state.phase === 'celebrating' && state.winnerBall === b ? 3.5 : 1.8;
+    ctx.strokeStyle = state.phase === 'celebrating' && state.winnerBall === b
+      ? '#FBBF24'
+      : 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Crown appears ONLY on the single winning ball during celebration
+    if (state.phase === 'celebrating' && state.winnerBall === b) {
+      drawCrown(b.x, b.y - b.r - 8, b.r);
+    }
+  });
+
+  // Draw Sparks
+  state.particles.forEach((p) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Draw Winner Confetti
+  state.confetti.forEach((c) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, c.life);
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    ctx.restore();
+  });
+}
+
+let lastTimestamp = 0;
+function gameLoop(timestamp) {
+  if (!lastTimestamp) lastTimestamp = timestamp;
+  const dt = Math.min(0.033, (timestamp - lastTimestamp) / 1000);
+  lastTimestamp = timestamp;
+
+  updatePhysics(dt);
+  renderArena();
+  requestAnimationFrame(gameLoop);
+}
+
+// Auto-unlock audio on first tap anywhere on screen even if top voice pill is hidden
+document.addEventListener('pointerdown', () => {
+  if (!state.audioUnlocked) {
+    unlockAudio(true);
+  }
+}, { once: true });
+
+window.addEventListener('resize', resizeCanvas);
+
+window.onload = function () {
+  resizeCanvas();
+  startNewRound();
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
