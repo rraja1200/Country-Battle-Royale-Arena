@@ -18,7 +18,7 @@ jobs:
       - name: Extract Android project ZIP
         run: |
           mkdir -p android-source
-          unzip -q Country-Battle-Royale-Arena-Android-Project.zip -d android-source
+          unzip -q Country-Battle-Royale-Arena-Android-Project-FULLSCREEN-FIX.zip
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
